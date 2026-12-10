@@ -15,10 +15,26 @@ hochgeladen.
   setzt sie auf die Linie. Verschieben durch Ziehen, ✕ löscht.
 - **Handballen-Schutz**: Nur der Stift schreibt. Solange der Stift in der Nähe ist, werden
   Berührungen ignoriert. Mit dem Finger scrollen geht, wenn der Stift weg ist.
-- Freier Stift (6 Farben über den Farbknopf), Frei-X, Radierer, Rückgängig, Zwischenspeicher bei Absturz.
+- Freier Stift (6 Farben über den Farbknopf), Radierer, Zurück/Vor (Strg+Z / Strg+Y), Zwischenspeicher bei Absturz.
 - **Marker**: Markierstift in Gelb, Grün, Rot, Orange oder Hellblau (Farbknopf). Fast waagrechte Striche werden begradigt, der Text bleibt lesbar.
-- **Kopieren**: Text in der PDF mit Stift oder Maus markieren → „Text kopieren“ (oder Strg+C) oder
-  „Als Textfeld einfügen“ und dann antippen, wo er hin soll.
+
+### Bedienung wie in Word (seit Dezember 2026)
+
+- **Leiste**: Öffnen, Speichern · Zurück, Vor · Bearbeiten, Stift, Marker, Radierer · Einfügen ▾, Unterschrift,
+  Alle abhaken. Der Farbknopf erscheint nur bei Stift, Marker, Frei-X und Formen (dort auch X oder Haken).
+- **Einfügen ▾**: Textfeld, Frei-X, Abdecken, Form, Foto, Baustein. Textfeld, Abdecken und Form gelten
+  für ein Mal, danach ist wieder „Bearbeiten“ aktiv. Frei-X bleibt, bis man „Bearbeiten“ wählt (oder Esc).
+- **Text markieren ohne Werkzeugwechsel** (Modus „Bearbeiten“):
+  - Mit Stift oder Maus über gedruckten Text ziehen. Doppelt tippen = Wort, dreimal = Zeile.
+  - Mit dem Finger: lange drücken = Wort, weiterziehen erweitert die Markierung.
+  - Stift/Maus auf leerer Fläche ziehen scrollt wie bisher. Schreiblinien „____“ gelten nicht als Text.
+- **Mini-Menü an der Markierung**: Kopieren (auch Strg+C), Markieren (Leuchtfarbe genau auf der Zeile, ▾ = Farbe),
+  „In Feld übernehmen“ → danach ein Feld, Textfeld oder eine Stelle antippen: der Text kommt ans Ende, man kann gleich weiterschreiben.
+- **Rechtsklick / lange drücken / Taste am Stift** öffnet das passende Menü:
+  Text → Kopieren, Markieren · Feld → Ausfüllen, Einfügen · Textfeld → Bearbeiten, Einfügen, Kopieren, Verdoppeln, Löschen ·
+  Unterschrift/Foto/Form → Kopieren, Verdoppeln, Löschen · X → Löschen, Haken statt X · leere Stelle → Einfügen, Textfeld, X.
+- **Radiergummi-Ende des Surface-Stifts** radiert direkt, egal welches Werkzeug gewählt ist.
+- Die Markierung ist selbst gebaut (`js/bedienung.js`), nicht die des Browsers: Sie springt nicht auf die ganze Seite.
 - **Speichern** erzeugt „… - ausgefüllt.pdf“ (ein schon ausgefülltes PDF behält seinen Namen).
 
 ### PDF-Editor (seit Oktober 2026)
@@ -99,6 +115,7 @@ App deshalb nicht diesen Ordner vor, sondern den zuletzt benutzten Speicherort.
 - `js/editor.js` – Textfeld-Editor und schwebende Formatierleiste
 - `js/objekte.js` – Abdecken, Formen, Fotos, Bausteine, Seiten, Auswahl/Verschieben, Rückgängig-Schnappschuss
 - `js/speicher.js` – Absturz-Sicherung (IndexedDB) und eingebettete Bearbeitungsdaten
+- `js/bedienung.js` – Text markieren/kopieren, Mini-Menü, Kontextmenü (Rechtsklick, lange drücken)
 - `lib/` – PDF.js 3.11.174 (Anzeigen, Text-Erkennung), pdf-lib 1.17.1 (Schreiben), @pdf-lib/fontkit 1.1.1 (Schriften einbetten)
 - `fonts/` – Inter 4.1 (SIL Open Font License) und Roboto 2.138 (Apache 2.0), je normal/fett/kursiv/fett-kursiv, Lizenzen daneben
 - `sw.js` – Offline-Kopie · `manifest.webmanifest` – Installation + PDF-Dateizuordnung
@@ -113,5 +130,9 @@ Muster-Rapport. `node tests/muster_rapport.js` erzeugt ihn, mit erfundenen Daten
 - Abdecken (pixelgenau), Formen, Foto, Bausteine, Seiten, Rückgängig
 - die bisherigen Funktionen (Kreis, Datum, Unterschrift)
 - die gespeicherte PDF (echter Text, Schriften, Drehung) und das Wiederöffnen
+
+`node tests/bedienung.mjs` prüft die Word-ähnliche Bedienung mit echten Maus-, Stift- und Fingereingaben
+(Ziehen, Doppel-/Dreifachklick, Mini-Menü, In Feld übernehmen, Rechtsklick, lange drücken, Radiergummi-Ende,
+Zurück/Vor, Einfügen-Menü, Werkzeug springt zurück).
 
 Bilder landen in `tests/_ergebnis/` (nicht im Repository). Kein Tastendruck geht an den echten Bildschirm.

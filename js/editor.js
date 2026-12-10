@@ -183,7 +183,7 @@ function boxAbschliessen(e) {
     const r = [...a.paras].reverse().flatMap(pp => [...pp.runs].reverse()).find(x => x.t.trim());
     if (r) { state.textStil = { f: r.f, z: r.z, b: 0, i: 0, u: 0, s: 0, c: r.c, m: null }; savePrefs(); }
   }
-  if (schnapp(d) !== before) { d.undo.push(before); changed(d); } else drawOverlay(d, p);
+  if (schnapp(d) !== before) { undoMerken(d, before); changed(d); } else drawOverlay(d, p);
 }
 
 // Formularfeld: Passt die längste Zeile nicht auf die Linie, alles gleichmässig verkleinern (bis 6 pt).
@@ -351,8 +351,8 @@ function textEinfuegen(text) {
   nachFormat(el);
 }
 async function ausAblageEinfuegen() {
-  try { textEinfuegen(await navigator.clipboard.readText()); }
-  catch (e) { toast('Einfügen ging nicht – bitte Strg+V oder lange drücken → Einfügen.'); }
+  const text = await ablageLesen();   // js/bedienung.js: Windows-Zwischenablage, sonst zuletzt in der App kopierter Text
+  if (text) textEinfuegen(text); else toast('Einfügen ging nicht – bitte Strg+V oder lange drücken → Einfügen.');
 }
 async function auswahlKopieren() {
   const el = editorEl(); if (!el) return;

@@ -59,12 +59,8 @@ body { display: flex; flex-direction: column; }
 .page { position: relative; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.18); flex: none; }
 .page canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .page svg.ov { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-/* Textebene zum Markieren/Kopieren (nur im Werkzeug „Kopieren“ aktiv) */
-.textLayer { position: absolute; inset: 0; overflow: hidden; line-height: 1; text-align: initial; transform-origin: 0 0; display: none;
-  user-select: text; -webkit-user-select: text; forced-color-adjust: none; }
-body.selmode .textLayer { display: block; }
-.textLayer span, .textLayer br { color: transparent; position: absolute; white-space: pre; cursor: text; transform-origin: 0% 0%; }
-.textLayer ::selection { background: rgba(29, 78, 216, .32); }
+.textLayer { display: none; }
+.page svg.tsel { pointer-events: none; }   /* Markierung von gedrucktem Text (js/bedienung.js) */
 .page .pnum { position: absolute; top: -16px; right: 0; font-size: 11px; color: var(--muted); }
 .selbox { position: absolute; border: 1.5px dashed var(--accent); pointer-events: none; }
 .selbox .h { position: absolute; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); border: 3px solid #fff;
@@ -166,11 +162,16 @@ body.hasdoc #empty { display: none; }
 #formWahl.show { display: flex; }
 #formWahl button { font: inherit; font-size: 14px; padding: 9px 13px; border-radius: 8px; border: 1px solid transparent; background: transparent; cursor: pointer; }
 #formWahl button.an { background: var(--accent-soft); border-color: #b8c9f5; color: var(--accent); }
-#copyBar { position: fixed; left: 50%; bottom: 80px; transform: translateX(-50%); z-index: 25; display: none; gap: 10px; }
-#copyBar.show { display: flex; }
-#copyBar button { font: inherit; font-size: 17px; font-weight: 600; padding: 14px 22px; border-radius: 14px; border: 0; background: var(--accent); color: #fff;
-  box-shadow: 0 4px 18px rgba(0,0,0,.3); cursor: pointer; }
-#copyBar button.zwei { background: #fff; color: var(--accent); }
+/* ---------- Mini-Menü an markiertem Text ---------- */
+#selMenu { position: fixed; z-index: 15; display: none; align-items: stretch; gap: 2px; padding: 4px; background: #fff; border: 1px solid var(--line);
+  border-radius: 12px; box-shadow: 0 6px 24px rgba(0,0,0,.18); }
+#selMenu.show { display: flex; }
+#selMenu button { font: inherit; font-size: 15px; min-height: 42px; padding: 0 14px; border: 0; border-radius: 8px; background: transparent; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 7px; color: var(--text); white-space: nowrap; }
+#selMenu button:hover { background: #f1f4f9; }
+#selMenu button.schmal { padding: 0 8px; margin-left: -4px; color: var(--muted); }
+#selMenu .trenn { width: 1px; background: var(--line); margin: 6px 2px; }
+.btn .pfeil { font-size: 10px; margin-left: 2px; }
 </style>
 </head>
 <body>
@@ -181,42 +182,31 @@ body.hasdoc #empty { display: none; }
     <button class="btn primary" id="btnSave" title="Als PDF speichern (Strg+S)" disabled>
       <svg viewBox="0 0 24 24"><path d="M5 3h11l4 4v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 1-2z"/><path d="M8 3v5h8V3M7 21v-7h10v7"/></svg>Speichern</button>
   </div>
+  <div class="grp">
+    <button class="btn" id="btnUndo" title="Rückgängig (Strg+Z)" disabled>
+      <svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>Zurück</button>
+    <button class="btn" id="btnRedo" title="Wiederholen (Strg+Y)" disabled>
+      <svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg>Vor</button>
+  </div>
   <div class="grp" id="tools">
-    <button class="btn tool active" data-tool="tap" title="Tippen: Kreise abhaken, Felder ausfüllen, Unterschrift">
-      <svg viewBox="0 0 24 24"><path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11m0-1.5a1.5 1.5 0 0 1 3 0V12m0-1a1.5 1.5 0 0 1 3 0v4a6 6 0 0 1-6 6h-1a6 6 0 0 1-4.9-2.6L4.3 15a1.5 1.5 0 0 1 2.4-1.8L9 15"/></svg>Tippen</button>
-    <button class="btn tool" data-tool="x" title="X frei setzen (überall)">
-      <span class="big">✕</span>Frei-X</button>
-    <button class="btn tool" data-tool="text" title="Textfeld irgendwo platzieren – mehrzeilig, mit Formatierung und Listen">
-      <span class="big">T</span>Text</button>
-    <button class="btn tool" data-tool="cover" title="Abdecken: weisses Feld über gedruckten Text ziehen und neu darüberschreiben">
-      <svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="1.5" fill="#fff"/><path d="M6 12h4M13 12h5" stroke-dasharray="2 2"/></svg>Abdecken</button>
-    <button class="btn tool" data-tool="form" title="Formen: Rechteck, Kreis, Pfeil, Linie ziehen">
-      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="9" height="7" rx="1"/><circle cx="16.5" cy="16.5" r="4.5"/><path d="M4 20l6-6m0 0H6m4 0v4"/></svg>Formen</button>
+    <button class="btn tool active" data-tool="tap" title="Bearbeiten: Kreise abhaken, Felder ausfüllen, Text markieren (darüberziehen), Unterschrift">
+      <svg viewBox="0 0 24 24"><path d="M5 3l14 7.5-6.2 1.7L10 18.5z"/><path d="M13 12.5l5 6"/></svg>Bearbeiten</button>
     <button class="btn tool" data-tool="pen" title="Mit dem Stift frei schreiben / zeichnen">
       <svg viewBox="0 0 24 24"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4z"/></svg>Stift</button>
-    <button class="btn tool" data-tool="hl" title="Markierstift: Wörter gelb anstreichen">
+    <button class="btn tool" data-tool="hl" title="Markierstift: frei über Wörter fahren">
       <svg viewBox="0 0 24 24"><path d="M9 14l-3 3v3h3l3-3"/><path d="M9 14l7.5-9.5a1.8 1.8 0 0 1 2.6-.2l1.6 1.6a1.8 1.8 0 0 1-.2 2.6L12 17z"/><path d="M3 21h8" stroke="#e0b400" stroke-width="3"/></svg>Marker</button>
-    <button class="btn tool" data-tool="select" title="Text in der PDF markieren und kopieren (Strg+C)">
-      <svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Kopieren</button>
-    <button class="btn tool" data-tool="erase" title="Radierer: tippe auf einen Eintrag, um ihn zu löschen">
+    <button class="btn tool" data-tool="erase" title="Radierer: tippe auf einen Eintrag, um ihn zu löschen (oder Stift umdrehen)">
       <svg viewBox="0 0 24 24"><path d="M20 20H9L4 15a2 2 0 0 1 0-3l8-8a2 2 0 0 1 3 0l5 5a2 2 0 0 1 0 3l-8 8"/><path d="M7 11l6 6"/></svg>Radierer</button>
   </div>
   <div class="grp">
+    <button class="btn" id="btnInsert" title="Textfeld, Frei-X, Abdecken, Formen, Foto, Bausteine" disabled>
+      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8M8 12h8"/></svg><span id="insertLbl">Einfügen<span class="pfeil">▼</span></span></button>
     <button class="btn" id="btnSign" title="Unterschrift erfassen" disabled>
       <svg viewBox="0 0 24 24"><path d="M3 17c3-6 5-9 6-8s-3 8-1 9 4-6 6-5-1 4 1 4 3-2 5-2"/><path d="M3 21h18"/></svg>Unterschrift</button>
     <button class="btn" id="btnAll" title="Alle Kreise im Dokument abhaken" disabled>
       <svg viewBox="0 0 24 24"><path d="M4 6l2 2 3-3M4 13l2 2 3-3M4 20l2 2 3-3M13 7h8M13 14h8M13 21h8"/></svg>Alle abhaken</button>
-    <button class="btn" id="btnUndo" title="Rückgängig (Strg+Z)" disabled>
-      <svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>Rückgängig</button>
   </div>
-  <div class="grp">
-    <button class="btn" id="btnFoto" title="Foto oder Bild einfügen" disabled>
-      <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 8"/></svg>Foto</button>
-    <button class="btn" id="btnBausteine" title="Textbausteine und Stempel einsetzen" disabled>
-      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="11" height="6" rx="1.5"/><path d="M18 14v6M15 17h6"/></svg>Bausteine</button>
-  </div>
-  <div class="grp">
-    <button class="btn" id="btnStyle" title="Zeichen zum Abhaken: X oder Haken"><span class="big" id="styleIcon">✕</span><span id="styleLbl">Zeichen: X</span></button>
+  <div class="grp" id="grpFarbe">
     <button class="btn" id="btnColor" title="Farbe wechseln"><span class="swatch" id="swatch"></span><span id="colorLbl">Blau</span></button>
   </div>
   <div class="spacer"></div>
@@ -234,6 +224,7 @@ body.hasdoc #empty { display: none; }
     <h1>Rapport-Tool</h1>
     <p>Rapport oder Checkliste öffnen – oder die PDF-Datei (auch direkt aus Outlook) hierher ziehen.</p>
     <p>Kreise und Kästchen antippen zum Abhaken · Felder antippen und per Tastatur ausfüllen · Unterschrift auf der Linie antippen.</p>
+    <p>Gedruckten Text markieren: mit Stift oder Maus darüberziehen (oder doppelt tippen) · Rechtsklick oder lange drücken für mehr.</p>
     <button class="open" id="btnOpen2">PDF öffnen</button>
   </div></div>
 </main>
@@ -254,7 +245,6 @@ body.hasdoc #empty { display: none; }
     </div>
   </div>
 </div>
-<div id="copyBar"><button id="copyBtn">Text kopieren</button><button id="copyAsText" class="zwei">Als Textfeld einfügen</button></div>
 <div id="banner"></div>
 <div id="toast"></div>
 <input type="file" id="fileInput" accept="application/pdf,.pdf" multiple hidden>
@@ -271,6 +261,7 @@ body.hasdoc #empty { display: none; }
 <script src="js/editor.js"></script>
 <script src="js/objekte.js"></script>
 <script src="js/speicher.js"></script>
+<script src="js/bedienung.js"></script>
 <script>
 'use strict';
 const $ = s => document.querySelector(s);
@@ -302,7 +293,7 @@ const LS_PREFIX = 'rapport-tool:';
 const state = {
   docs: [], active: null, tool: 'tap', markStyle: 'x', color: 'blue', hlColor: 'yellow',
   penSeen: false, lastPen: 0, penDown: false, sel: null, pendingSig: null, editing: null,
-  textStil: null, form: { art: 'rect', sw: 2 }, pendingBaustein: null, pendingText: null, ablage: null,
+  textStil: null, form: { art: 'rect', sw: 2 }, pendingBaustein: null, pendingText: null, ablage: null, textSel: null, kopiert: '',
 };
 try {
   const pref = JSON.parse(localStorage.getItem(LS_PREFIX + 'prefs') || '{}');
@@ -376,7 +367,7 @@ async function loadDoc(file, handle, fromLaunch = false) {
   let pdf;
   try { pdf = await pdfjsLib.getDocument({ data: bytes.slice(), isEvalSupported: false }).promise; }
   catch (e) { console.error(e); toast('Die Datei konnte nicht geöffnet werden: ' + file.name, 4000); return; }
-  const d = { id: uid(), name: file.name, size: file.size, bytes, handle, fromLaunch, pdf, pages: [], annots: [], undo: [], dirty: false, scale: 1, fit: true, fields: [], reihe: [] };
+  const d = { id: uid(), name: file.name, size: file.size, bytes, handle, fromLaunch, pdf, pages: [], annots: [], undo: [], redo: [], dirty: false, scale: 1, fit: true, fields: [], reihe: [] };
   d.key = LS_PREFIX + d.name + '|' + d.size;
   d.el = document.createElement('div'); d.el.className = 'doc'; viewer.appendChild(d.el);
   for (let i = 1; i <= pdf.numPages; i++) {
@@ -435,7 +426,7 @@ function renderTabs() {
   }
 }
 function activate(d) {
-  commitEdit();
+  commitEdit(); auswahlAufheben();
   if (state.active) { state.active.scrollTop = viewer.scrollTop; state.active.el.classList.remove('active'); }
   state.active = d; state.sel = null;
   if (d) {
@@ -474,21 +465,8 @@ function renderAll(d) {
     renderCanvas(d, p);
   }
   redrawAll(d);
-  if (state.tool === 'select') renderTextLayers(d);
+  if (state.textSel) auswahlZeichnen(selMenue().classList.contains('show'));
   $('#zoomLbl').textContent = Math.round(d.scale * 100) + '%';
-}
-// Unsichtbare Textebene über der Seite, damit man Text markieren und kopieren kann
-async function renderTextLayers(d) {
-  for (const p of d.pages) {
-    if (p.tlScale === d.scale || !p.page) continue;
-    p.tlScale = d.scale;
-    p.tl.innerHTML = ''; p.tl.style.setProperty('--scale-factor', d.scale);
-    try {
-      p.tc = p.tc || await p.page.getTextContent();
-      if (p.tlScale !== d.scale) continue; // inzwischen neu gezoomt
-      await pdfjsLib.renderTextLayer({ textContentSource: p.tc, container: p.tl, viewport: seitenViewport(p, d.scale), textDivs: [] }).promise;
-    } catch (e) { console.warn('Textebene', e); }
-  }
 }
 async function renderCanvas(d, p) {
   const dpr = window.devicePixelRatio || 1;
@@ -553,6 +531,7 @@ async function analyzePage(d, p) {
   };
 
   const tc = await p.page.getTextContent();
+  p.txt = textModellBauen(p, tc);   // zum Markieren/Kopieren von gedrucktem Text (js/bedienung.js)
   const items = [];
   for (const it of tc.items) {
     if (typeof it.str !== 'string' || !it.str.length) continue;
@@ -720,36 +699,60 @@ function drawOverlay(d, p) {
 function drawSelection(d) { zeichneAuswahl(d); }
 
 /* ================= Änderungen / Rückgängig ================= */
-function pushUndo(d) { d.undo.push(schnapp(d)); if (d.undo.length > 200) d.undo.shift(); }
+function pushUndo(d) { undoMerken(d, schnapp(d)); }
+function undoMerken(d, vorher) { d.undo.push(vorher); if (d.undo.length > 200) d.undo.shift(); d.redo = []; }
 function changed(d) {
   d.dirty = true; redrawAll(d);
   clearTimeout(d.saveTimer);
   d.saveTimer = setTimeout(() => sicherungSchreiben(d.key, sicherungsDaten(d)), 400);
 }
 function undo() {
-  const d = doc(); if (!d || !d.undo.length) return;
-  commitEdit(); zurueck(d, d.undo.pop()); state.sel = null; changed(d);
+  const d = doc(); if (!d) return;
+  commitEdit(); auswahlAufheben();
+  if (!d.undo.length) return;
+  (d.redo = d.redo || []).push(schnapp(d));
+  zurueck(d, d.undo.pop()); state.sel = null; changed(d);
 }
+function redo() {
+  const d = doc(); if (!d) return;
+  commitEdit(); auswahlAufheben();   // (Abschliessen eines geänderten Textfelds löscht „Vor“ – wie in Word)
+  if (!d.redo || !d.redo.length) return;
+  d.undo.push(schnapp(d));
+  zurueck(d, d.redo.pop()); state.sel = null; changed(d);
+}
+const EINFUEGE_WERKZEUGE = { text: 'Textfeld', x: 'Frei-X', cover: 'Abdecken', form: 'Formen' };
 function updateUI() {
   const d = doc();
-  $('#btnSave').disabled = !d; $('#btnSign').disabled = !d; $('#btnAll').disabled = !d;
-  $('#btnFoto').disabled = !d; $('#btnBausteine').disabled = !d;
+  for (const id of ['#btnSave', '#btnSign', '#btnAll', '#btnInsert']) $(id).disabled = !d;
   $('#btnUndo').disabled = !d || !d.undo.length;
+  $('#btnRedo').disabled = !d || !d.redo || !d.redo.length;
   document.querySelectorAll('.tool').forEach(b => b.classList.toggle('active', b.dataset.tool === state.tool));
-  $('#styleIcon').textContent = state.markStyle === 'x' ? '✕' : '✓';
-  $('#styleLbl').textContent = state.markStyle === 'x' ? 'Zeichen: X' : 'Zeichen: ✓';
-  // Der Farbknopf gilt im Marker-Werkzeug für die Markerfarbe, sonst für die Stiftfarbe
+  // „Einfügen“ zeigt, wenn eines seiner Werkzeuge gerade aktiv ist
+  const ew = EINFUEGE_WERKZEUGE[state.tool];
+  $('#btnInsert').classList.toggle('active', !!ew);
+  $('#insertLbl').innerHTML = ew ? esc(ew) : 'Einfügen<span class="pfeil">▼</span>';
+  // Farbe nur dort, wo sie etwas bewirkt (Stift, Marker, Frei-X, Formen)
   const mk = state.tool === 'hl', cc = mk ? MARKER_COLORS[state.hlColor] : COLORS[state.color];
-  $('#swatch').style.background = cc.css; $('#colorLbl').textContent = (mk ? 'Marker: ' : '') + cc.name;
-  $('#btnColor').title = mk ? 'Markerfarbe wechseln' : 'Stiftfarbe wechseln';
-  document.body.classList.toggle('selmode', state.tool === 'select');
-  if (state.tool !== 'select') $('#copyBar').classList.remove('show');
+  $('#grpFarbe').style.display = ['pen', 'hl', 'x', 'form'].includes(state.tool) ? '' : 'none';
+  $('#swatch').style.background = cc.css; $('#colorLbl').textContent = cc.name;
+  $('#btnColor').title = mk ? 'Markerfarbe wechseln' : 'Farbe wechseln (und Zeichen X oder Haken)';
   formWahlZeigen(!!d && state.tool === 'form');
-  const b = { hl: 'Markierstift: Mit dem Stift über die Wörter fahren. Farbe wählst du oben mit dem Farbknopf.', select: 'Kopieren: Text mit Stift oder Maus markieren, dann „Text kopieren“ oder „Als Textfeld einfügen“.', pen: 'Stift-Modus: Nur der Stift schreibt. Mit dem Finger kannst du weiterhin scrollen.', x: 'Frei-X: Tippe irgendwo hin, um ein X zu setzen.', text: 'Text: Tippe irgendwo hin für ein neues Textfeld. Enter = neue Zeile. Antippen = bearbeiten, ziehen = verschieben.', erase: 'Radierer: Tippe auf einen Eintrag (oder streiche darüber), um ihn zu löschen.', cover: 'Abdecken: Mit Stift oder Maus ein Feld über den gedruckten Text ziehen – danach gleich neu darüberschreiben.', form: null }[state.tool];
+  const b = { hl: 'Markierstift: Mit dem Stift frei über die Wörter fahren. Tipp: Im Modus „Bearbeiten“ Text markieren → „Markieren“ geht genauer.',
+    pen: 'Stift: Nur der Stift schreibt. Mit dem Finger kannst du weiterhin scrollen.',
+    x: 'Frei-X: Tippe irgendwo hin, um ein X zu setzen. Fertig? → „Bearbeiten“.',
+    text: 'Textfeld: Tippe auf die Stelle, wo der Text hin soll. Danach geht es von selbst zurück zu „Bearbeiten“.',
+    erase: 'Radierer: Tippe auf einen Eintrag (oder streiche darüber), um ihn zu löschen.',
+    cover: 'Abdecken: Ein Feld über den gedruckten Text ziehen – danach gleich neu darüberschreiben.', form: null }[state.tool];
   const warten = state.pendingSig ? 'Tippe auf die Stelle, wo die Unterschrift hin soll.'
     : state.pendingBaustein ? `Tippe auf die Stelle, wo „${state.pendingBaustein.name}“ hin soll. (Esc = abbrechen)`
-    : state.pendingText ? 'Tippe auf die Stelle, wo der kopierte Text hin soll. (Esc = abbrechen)' : null;
+    : state.pendingText ? 'Tippe auf das Feld oder die Stelle, wo der Text hin soll. (Esc = abbrechen)' : null;
   banner(d ? (warten || b) : null);
+}
+// Werkzeug wechseln (Leiste, Einfügen-Menü, automatisch zurück nach Textfeld/Abdecken/Form)
+function werkzeug(t) {
+  commitEdit(); auswahlAufheben();
+  state.tool = t; state.sel = null; state.pendingSig = null; state.pendingBaustein = null; state.pendingText = null;
+  const d = doc(); if (d) redrawAll(d); else updateUI();
 }
 
 /* ================= Aktionen ================= */
@@ -848,37 +851,42 @@ function eraseAt(d, p, x, y, tol, undoPushed) {
 }
 
 /* ================= Tippen (Smart-Modus) ================= */
+function feldBei(p, x, y) { return p.fields.find(f => x > f.x - 6 && x < f.x + f.w + 6 && y > f.base - f.size * 1.3 - 4 && y < f.base + 7); }
+// Gibt true zurück, wenn das Antippen etwas bewirkt hat (für Doppeltippen = Wort markieren)
 function handleTap(d, p, x, y, pointerType, punkt) {
   const tol = pointerType === 'touch' ? 14 : 9;
-  // Unterschrift / Baustein / kopierten Text platzieren?
-  if (state.pendingSig) { placeSig(d, p, state.pendingSig, { x, y }); state.pendingSig = null; updateUI(); return; }
-  if (state.pendingBaustein) { const b = state.pendingBaustein; state.pendingBaustein = null; bausteinSetzen(d, p, b, x, y); updateUI(); return; }
-  if (state.pendingText) { const t = state.pendingText; state.pendingText = null; updateUI(); boxBearbeiten(d, p, boxNeu(p, x, y)); textEinfuegen(t); return; }
-  if (state.tool === 'erase') { eraseAt(d, p, x, y, tol); return; }
-  if (isDrawTool() || state.tool === 'select' || state.tool === 'form') return;
+  // Unterschrift / Baustein / übernommenen Text platzieren?
+  if (state.pendingSig) { placeSig(d, p, state.pendingSig, { x, y }); state.pendingSig = null; updateUI(); return true; }
+  if (state.pendingBaustein) { const b = state.pendingBaustein; state.pendingBaustein = null; bausteinSetzen(d, p, b, x, y); updateUI(); return true; }
+  if (state.pendingText) { const t = state.pendingText; state.pendingText = null; updateUI(); textAblegen(d, p, x, y, t); return true; }
+  if (state.tool === 'erase') { eraseAt(d, p, x, y, tol); return true; }
+  if (isDrawTool() || state.tool === 'form') return false;
   // Vorhandene Einträge
   const hit = hitAnnot(d, p, x, y, pointerType === 'touch' ? 6 : 3);
-  if (hit && hit.type === 'text') { boxBearbeiten(d, p, textZuBox(d, hit), { punkt }); return; }
-  if (hit && hit.type === 'box') { boxBearbeiten(d, p, hit, { punkt }); return; }
-  if (hit && BEWEGBAR.has(hit.type)) { state.sel = hit.id; redrawAll(d); return; }
+  const einmal = state.tool === 'text';   // Textfeld-Werkzeug: nach einem Mal zurück zu „Bearbeiten“
+  const zurueck = () => { if (einmal) { state.tool = 'tap'; updateUI(); } return true; };
+  if (hit && hit.type === 'text') { boxBearbeiten(d, p, textZuBox(d, hit), { punkt }); return zurueck(); }
+  if (hit && hit.type === 'box') { boxBearbeiten(d, p, hit, { punkt }); return zurueck(); }
+  if (hit && BEWEGBAR.has(hit.type)) { state.sel = hit.id; redrawAll(d); return true; }
   if (state.sel) { state.sel = null; redrawAll(d); }
-  if (state.tool === 'cover') { rechteckFertig(d, p, { rahmen: 'cover', x0: x, y0: y, x1: x, y1: y }); return; }
+  if (state.tool === 'cover') { rechteckFertig(d, p, { rahmen: 'cover', x0: x, y0: y, x1: x, y1: y }); return true; }
   // Kreise / Kästchen
   let best = null, bd = Infinity;
   for (const t of p.targets) { if (t.pre) continue; const dd = Math.hypot(t.cx - x, t.cy - y); if (dd < Math.max(t.r * 2.4, tol) && dd < bd) { best = t; bd = dd; } }
-  if (best && state.tool !== 'text') { toggleMark(d, p, best); return; }
+  if (best && !einmal) { toggleMark(d, p, best); return true; }
   if (state.tool === 'x') {
-    if (hit && hit.type === 'mark') { pushUndo(d); d.annots.splice(d.annots.indexOf(hit), 1); changed(d); return; }
-    pushUndo(d); d.annots.push(newMark(p.i, x, y, 4.2, null)); changed(d); return;
+    if (hit && hit.type === 'mark') { pushUndo(d); d.annots.splice(d.annots.indexOf(hit), 1); changed(d); return true; }
+    pushUndo(d); d.annots.push(newMark(p.i, x, y, 4.2, null)); changed(d); return true;
   }
-  if (hit && hit.type === 'mark') { pushUndo(d); d.annots.splice(d.annots.indexOf(hit), 1); changed(d); return; }
+  if (hit && hit.type === 'mark') { pushUndo(d); d.annots.splice(d.annots.indexOf(hit), 1); changed(d); return true; }
   // Unterschriftslinie
   const sg = p.sigTargets.find(s => x > s.x - 6 && x < s.x + s.w + 6 && y > s.lineY - 40 && y < s.lineY + 10);
-  if (sg && state.tool === 'tap') { openSigPad(sg); return; }
+  if (sg && state.tool === 'tap') { openSigPad(sg); return true; }
   // Textfeld
-  const f = p.fields.find(f => x > f.x - 6 && x < f.x + f.w + 6 && y > f.base - f.size * 1.3 - 4 && y < f.base + 7);
-  if (f) { feldBearbeiten(d, p, f); return; }
-  if (state.tool === 'text') { boxBearbeiten(d, p, boxNeu(p, x, y)); return; }
+  const f = feldBei(p, x, y);
+  if (f) { feldBearbeiten(d, p, f); return zurueck(); }
+  if (einmal) { boxBearbeiten(d, p, boxNeu(p, x, y)); return zurueck(); }
+  return false;
 }
 
 /* ================= Zeiger (Stift / Finger / Maus) ================= */
@@ -904,8 +912,50 @@ function touchMayDraw() { return !state.penSeen; } // Finger zeichnen nur, wenn 
 
 document.addEventListener('pointermove', e => { if (e.pointerType === 'pen') { state.penSeen = true; state.lastPen = performance.now(); } }, true);
 document.addEventListener('pointerover', e => { if (e.pointerType === 'pen') { state.penSeen = true; state.lastPen = performance.now(); } }, true);
-// Langes Drücken: im Dokument kein Kontextmenü – ausser in Eingabefeldern (dort braucht man „Einfügen“)
-viewer.addEventListener('contextmenu', e => { if (!e.target.closest('.rte')) e.preventDefault(); });
+// Rechtsklick / langes Drücken: eigenes Menü (js/bedienung.js) – in Textfeldern das normale (dort gibt es „Einfügen“)
+viewer.addEventListener('contextmenu', e => {
+  if (e.target.closest('.rte')) return;
+  e.preventDefault();
+  if (performance.now() - letzterKontext < 1200) return;   // schon durch langes Drücken geöffnet
+  const g = gesture;
+  if (g && g.kind === 'tap' && !g.moved) { clearTimeout(g.lp); langDruck(g); return; }
+  if (g) return;
+  kontextMenue(e.clientX, e.clientY, e.pointerType || 'mouse');
+});
+// Lange gedrückt (Finger oder Stift, ohne zu bewegen): auf Text ein Wort markieren (weiterziehen erweitert), sonst Menü
+function langDruck(g) {
+  if (gesture !== g || g.kind !== 'tap' || g.moved) return;
+  g.kind = 'fertig'; g.lang = true; letzterKontext = performance.now();
+  const d = doc(), hp = d && pageAt(d, g.sx, g.sy); if (!hp) return;
+  const tt = textTreffer(hp.p, hp.x, hp.y);
+  if (tt && !imAuswahl(hp.p, hp.x, hp.y)) { wortWaehlen(d, hp.p, tt.i); g.kind = 'textsel'; g.p = hp.p; return; }
+  kontextMenue(g.sx, g.sy, g.type);
+}
+// Antippen: doppelt auf Text = Wort markieren, dreimal = Zeile (nur wenn das erste Antippen nichts bewirkt hat)
+let letzterTipp = null;
+function tippen(d, hp, g, e) {
+  const jetzt = performance.now(), L = letzterTipp;
+  const nah = L && L.p === hp.p && jetzt - L.t < 450 && Math.hypot(e.clientX - L.cx, e.clientY - L.cy) < (g.type === 'mouse' ? 6 : 18);
+  if (nah && !L.tat && state.tool === 'tap' && !state.pendingText && !state.pendingSig && !state.pendingBaustein) {
+    const tt = textTreffer(hp.p, hp.x, hp.y);
+    if (tt) {
+      if (L.n === 1) wortWaehlen(d, hp.p, tt.i); else zeileWaehlen(d, hp.p, tt.i);
+      auswahlZeichnen(); letzterTipp = { ...L, t: jetzt, n: L.n + 1 }; return;
+    }
+  }
+  auswahlAufheben();
+  const tat = handleTap(d, hp.p, hp.x, hp.y, g.type, { x: e.clientX, y: e.clientY });
+  letzterTipp = { p: hp.p, cx: e.clientX, cy: e.clientY, t: jetzt, n: 1, tat };
+}
+function auswahlZiehen(d, g, e) {
+  const s = state.textSel; if (!s) return;
+  const vr = viewer.getBoundingClientRect();   // am Rand: mitscrollen
+  if (e.clientY > vr.bottom - 30) viewer.scrollTop += 14; else if (e.clientY < vr.top + 30) viewer.scrollTop -= 14;
+  const r = g.p.el.getBoundingClientRect();
+  let f = caretBei(g.p, (e.clientX - r.left) / d.scale, (e.clientY - r.top) / d.scale);
+  if (s.wort) { if (f < s.wort[0]) s.anker = s.wort[1]; else { s.anker = s.wort[0]; f = Math.max(f, s.wort[1]); } }
+  s.fokus = f; auswahlZeichnen(false);
+}
 
 viewer.addEventListener('pointerdown', e => {
   const d = doc(); if (!d) return;
@@ -915,10 +965,17 @@ viewer.addEventListener('pointerdown', e => {
     if (isPalm(e) || gesture) { ignored.add(e.pointerId); return; }
   }
   if (e.pointerType === 'mouse' && e.button !== 0) return;
-  // Text markieren: Stift/Maus dem Browser überlassen (Finger scrollt weiterhin)
-  if (state.tool === 'select' && e.pointerType !== 'touch' && e.target.closest('.textLayer')) return;
+  if (e.pointerType === 'pen' && e.button === 2) { kontextMenue(e.clientX, e.clientY, 'pen'); return; }   // Taste am Stift = Rechtsklick
   cancelInertia();
+  if (e.pointerType !== 'touch') auswahlAufheben();   // Finger darf scrollen, ohne die Markierung zu verlieren
   const hitP = pageAt(d, e.clientX, e.clientY);
+  // Radiergummi-Ende des Surface-Stifts: radiert immer, egal welches Werkzeug gewählt ist
+  const radiergummi = e.pointerType === 'pen' && (e.button === 5 || (e.buttons & 32));
+  if (hitP && radiergummi) {
+    commitEdit();
+    gesture = { kind: 'erase', id: e.pointerId, p: hitP.p, pushed: eraseAt(d, hitP.p, hitP.x, hitP.y, 6, false) };
+    capture(viewer, e.pointerId); return;
+  }
 
   // Griffe der Auswahl (löschen / verdoppeln / Grösse / Breite)
   const h = e.target.closest('.selbox .h');
@@ -960,8 +1017,12 @@ viewer.addEventListener('pointerdown', e => {
     gesture = { kind: 'rahmen', id: e.pointerId, p, sx: e.clientX, sy: e.clientY };
     drawOverlay(d, p); capture(viewer, e.pointerId); return;
   }
-  // Sonst: Tippen oder Scrollen
-  gesture = { kind: 'tap', id: e.pointerId, type: e.pointerType, sx: e.clientX, sy: e.clientY, st: viewer.scrollTop, sl: viewer.scrollLeft, t: performance.now(), moved: false, hist: [] };
+  // Sonst: Tippen, Scrollen oder (Stift/Maus über gedrucktem Text) markieren
+  const g = gesture = { kind: 'tap', id: e.pointerId, type: e.pointerType, sx: e.clientX, sy: e.clientY, st: viewer.scrollTop, sl: viewer.scrollLeft, t: performance.now(), moved: false, hist: [] };
+  if (hitP && !pending && state.tool === 'tap') {
+    g.text = textTreffer(hitP.p, hitP.x, hitP.y) ? hitP : null;
+    if (e.pointerType !== 'mouse') g.lp = setTimeout(() => langDruck(g), 550);
+  }
   capture(viewer, e.pointerId);
 });
 
@@ -995,9 +1056,17 @@ viewer.addEventListener('pointermove', e => {
     g.p.live.y1 = Math.max(0, Math.min(g.p.h, (e.clientY - r.top) / d.scale));
     g.moved = g.moved || Math.hypot(e.clientX - g.sx, e.clientY - g.sy) > 6;
     drawOverlay(d, g.p);
-  } else if (g.kind === 'tap') {
+  } else if (g.kind === 'textsel') auswahlZiehen(d, g, e);
+  else if (g.kind === 'tap') {
     const dx = e.clientX - g.sx, dy = e.clientY - g.sy;
-    if (!g.moved && Math.hypot(dx, dy) > (g.type === 'mouse' ? 4 : 10)) g.moved = true;
+    if (!g.moved && Math.hypot(dx, dy) > (g.type === 'mouse' ? 4 : g.type === 'pen' ? 7 : 10)) {
+      g.moved = true; clearTimeout(g.lp);
+      if (g.text && g.type !== 'touch') {   // Stift/Maus auf gedrucktem Text: markieren statt scrollen
+        g.kind = 'textsel'; g.p = g.text.p;
+        const c = caretBei(g.p, g.text.x, g.text.y);
+        auswahlSetzen(d, g.p, c, c); auswahlZiehen(d, g, e); return;
+      }
+    }
     if (g.moved && g.type !== 'mouse') {
       viewer.scrollTop = g.st - dy; viewer.scrollLeft = g.sl - dx;
       g.hist.push([performance.now(), e.clientX, e.clientY]); if (g.hist.length > 6) g.hist.shift();
@@ -1010,7 +1079,13 @@ function endPointer(e, cancelled) {
   if (e.pointerType === 'pen') { state.penDown = false; state.lastPen = performance.now(); }
   const d = doc(); const g = gesture;
   if (!d || !g || e.pointerId !== g.id) return;
-  gesture = null;
+  gesture = null; clearTimeout(g.lp);
+  if (g.lang) letzterKontext = performance.now();
+  if (g.kind === 'textsel') {
+    const [a, b] = auswahlBereich();
+    if (b > a && !cancelled) auswahlZeichnen(true); else auswahlAufheben();
+    return;
+  }
   if (g.kind === 'ink') {
     const live = g.p.live; g.p.live = null;
     if (!cancelled && live.hl && live.pts.length > 1) {
@@ -1036,12 +1111,12 @@ function endPointer(e, cancelled) {
   } else if (g.kind === 'move' && !g.moved && !cancelled) {
     if (g.a.type === 'box') boxBearbeiten(d, d.pages[g.a.page], g.a, { punkt: { x: e.clientX, y: e.clientY } });
   } else if (g.kind === 'move' || g.kind === 'resize') {
-    if (schnapp(d) !== g.before) { d.undo.push(g.before); changed(d); }
+    if (schnapp(d) !== g.before) { undoMerken(d, g.before); changed(d); }
   } else if (g.kind === 'tap' && !cancelled) {
     if (!g.moved && performance.now() - g.t < 900) {
       const hp = pageAt(d, e.clientX, e.clientY);
-      if (hp) handleTap(d, hp.p, hp.x, hp.y, g.type, { x: e.clientX, y: e.clientY });
-      else if (state.sel) { state.sel = null; drawSelection(d); }
+      if (hp) tippen(d, hp, g, e);
+      else { auswahlAufheben(); if (state.sel) { state.sel = null; drawSelection(d); } }
     } else if (g.moved && g.type !== 'mouse' && g.hist.length > 1) startInertia(g.hist);
   }
 }
@@ -1247,45 +1322,38 @@ async function saveDoc() {
 }
 
 /* ================= Toolbar ================= */
-document.querySelectorAll('.tool').forEach(b => b.onclick = () => {
-  commitEdit(); state.tool = b.dataset.tool; state.sel = null; state.pendingSig = null; state.pendingBaustein = null; state.pendingText = null;
-  if (state.tool !== 'select') getSelection().removeAllRanges();
-  const d = doc(); if (d) { redrawAll(d); if (state.tool === 'select') renderTextLayers(d); } else updateUI();
-});
-// Text kopieren: Knopf erscheint, sobald im Werkzeug „Kopieren“ etwas markiert ist
-const selectedText = () => state.tool === 'select' ? String(getSelection()).replace(/\u00a0/g, ' ').trim() : '';
-document.addEventListener('selectionchange', () => $('#copyBar').classList.toggle('show', !!selectedText()));
-$('#copyBar').addEventListener('pointerdown', e => e.preventDefault()); // Markierung beim Antippen behalten
-$('#copyBtn').onclick = async () => {
-  const t = selectedText(); if (!t) return;
-  try { await navigator.clipboard.writeText(t); } catch (e) { document.execCommand('copy'); }
-  state.ablage = null;
-  toast('Kopiert: ' + (t.length > 60 ? t.slice(0, 60) + ' …' : t));
-};
-// Gedruckten Text direkt als neues Textfeld irgendwo hinsetzen
-$('#copyAsText').onclick = () => {
-  const t = selectedText(); if (!t) return;
-  getSelection().removeAllRanges();
-  state.tool = 'text'; state.pendingText = t;
-  const d = doc(); if (d) redrawAll(d); else updateUI();
-};
+document.querySelectorAll('.tool').forEach(b => b.onclick = () => werkzeug(b.dataset.tool));
 $('#btnSave').onclick = saveDoc;
 $('#btnUndo').onclick = undo;
+$('#btnRedo').onclick = redo;
 $('#btnAll').onclick = checkAll;
-$('#btnStyle').onclick = () => { state.markStyle = state.markStyle === 'x' ? 'check' : 'x'; savePrefs(); updateUI(); toast(state.markStyle === 'x' ? 'Abhaken mit X' : 'Abhaken mit Haken ✓'); };
+$('#btnInsert').onclick = () => {
+  commitEdit();
+  const k = $('#btnInsert');
+  popup(k, [
+    { html: '<b style="width:22px;text-align:center">T</b>Textfeld', tun: () => werkzeug('text') },
+    { html: '<b style="width:22px;text-align:center">✕</b>Frei-X (beliebig oft)', tun: () => werkzeug('x') },
+    { html: '<b style="width:22px;text-align:center">▭</b>Abdecken (gedruckten Text überdecken)', tun: () => werkzeug('cover') },
+    { html: '<b style="width:22px;text-align:center">◯</b>Form: Rechteck, Kreis, Pfeil, Linie', tun: () => werkzeug('form') },
+    { html: '<b style="width:22px;text-align:center">▣</b>Foto oder Bild', tun: () => { werkzeug('tap'); $('#bildInput').click(); } },
+    { html: '<b style="width:22px;text-align:center">★</b>Baustein / Stempel …', tun: () => { werkzeug('tap'); bausteineOeffnen(k); } },
+  ]);
+};
 $('#btnColor').onclick = () => {
   const mk = state.tool === 'hl';
-  popup($('#btnColor'), Object.entries(mk ? MARKER_COLORS : Object.fromEntries(PEN_COLORS.map(k => [k, COLORS[k]]))).map(([k, v]) => ({
-    html: `<span class="farbe" style="background:${v.css}"></span>${v.name}`,
+  const farben = Object.entries(mk ? MARKER_COLORS : Object.fromEntries(PEN_COLORS.map(k => [k, COLORS[k]]))).map(([k, v]) => ({
+    html: `<span class="farbe" style="background:${v.css}"></span>${v.name}${(mk ? state.hlColor : state.color) === k ? ' ✓' : ''}`,
     tun: () => { if (mk) state.hlColor = k; else state.color = k; savePrefs(); updateUI(); },
-  })));
+  }));
+  if (!mk) farben.push(
+    { html: `<b style="width:22px;text-align:center">✕</b>Abhaken mit X${state.markStyle === 'x' ? ' ✓' : ''}`, tun: () => { state.markStyle = 'x'; savePrefs(); updateUI(); } },
+    { html: `<b style="width:22px;text-align:center">✓</b>Abhaken mit Haken${state.markStyle === 'check' ? ' ✓' : ''}`, tun: () => { state.markStyle = 'check'; savePrefs(); updateUI(); } });
+  popup($('#btnColor'), farben);
 };
-$('#btnFoto').onclick = () => { commitEdit(); $('#bildInput').click(); };
 $('#bildInput').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = '';
   try { await fotoGewaehlt(f); } catch (err) { console.error(err); toast('Das Bild konnte nicht gelesen werden.'); }
 });
-$('#btnBausteine').onclick = () => { commitEdit(); bausteineOeffnen($('#btnBausteine')); };
 
 // Objekte kopieren und einfügen (Strg+C / Strg+V), wenn gerade nichts bearbeitet wird
 async function objektKopieren() {
@@ -1319,10 +1387,13 @@ $('#zoomFit').onclick = () => { const d = doc(); if (d) fitZoom(d); };
 document.addEventListener('keydown', e => {
   if (e.ctrlKey && e.key.toLowerCase() === 's') { e.preventDefault(); saveDoc(); }
   else if (e.ctrlKey && e.key.toLowerCase() === 'o') { e.preventDefault(); pickFiles(); }
+  else if (e.ctrlKey && (e.key.toLowerCase() === 'y' || (e.shiftKey && e.key.toLowerCase() === 'z')) && !state.editing) { e.preventDefault(); redo(); }
   else if (e.ctrlKey && e.key.toLowerCase() === 'z' && !state.editing) { e.preventDefault(); undo(); }
-  else if (e.ctrlKey && e.key.toLowerCase() === 'c' && !state.editing && state.sel && state.tool !== 'select') { e.preventDefault(); objektKopieren(); }
+  else if (e.ctrlKey && e.key.toLowerCase() === 'c' && !state.editing && state.textSel) { e.preventDefault(); auswahlKopieren(); }
+  else if (e.ctrlKey && e.key.toLowerCase() === 'c' && !state.editing && state.sel) { e.preventDefault(); objektKopieren(); }
   else if (e.ctrlKey && e.key.toLowerCase() === 'v' && !state.editing && !e.target.closest('input, .rte')) { e.preventDefault(); objektEinfuegen(); }
   else if (e.key === 'Escape' && (state.pendingBaustein || state.pendingText || state.pendingSig)) { state.pendingBaustein = state.pendingText = state.pendingSig = null; updateUI(); }
+  else if (e.key === 'Escape' && !state.editing) { popupZu(); auswahlAufheben(); if (EINFUEGE_WERKZEUGE[state.tool]) werkzeug('tap'); }
   else if ((e.key === 'Delete' || e.key === 'Backspace') && state.sel && !state.editing) {
     const d = doc(); const a = d && d.annots.find(x => x.id === state.sel);
     if (a) { pushUndo(d); d.annots.splice(d.annots.indexOf(a), 1); state.sel = null; changed(d); }

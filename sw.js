@@ -3,7 +3,7 @@
 // nach 3 Sekunden ohne Antwort die gespeicherte Kopie nehmen.
 // Nach Änderungen an den Dateien: VERSION um eins erhöhen.
 
-const VERSION = 'rapport-v11';
+const VERSION = 'rapport-v12';
 const DATEIEN = [
   './',
   './index.html',
@@ -16,6 +16,7 @@ const DATEIEN = [
   './js/editor.js',
   './js/objekte.js',
   './js/speicher.js',
+  './js/bedienung.js',
   './fonts/Inter-Regular.ttf',
   './fonts/Inter-Bold.ttf',
   './fonts/Inter-Italic.ttf',

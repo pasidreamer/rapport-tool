@@ -146,6 +146,7 @@ function rechteckFertig(d, p, L) {
     const c = w > 4 && h > 3 ? { x, y, w, h } : { x: L.x0 - 4, y: L.y0 - 8, w: 110, h: 14 };
     pushUndo(d);
     d.annots.push({ id: uid(), type: 'cover', page: p.i, ...c, farbe: '#ffffff' });
+    state.tool = 'tap';   // Werkzeug nur einmal: danach wieder „Bearbeiten“
     changed(d);
     // Gleich darüber neu schreiben: Textfeld in Grösse der Abdeckung öffnen
     const z = Math.max(6, Math.min(14, c.h * 0.72));
@@ -155,7 +156,9 @@ function rechteckFertig(d, p, L) {
   }
   if (Math.hypot(w, h) < 4) { drawOverlay(d, p); return; }
   pushUndo(d);
-  d.annots.push({ id: uid(), type: 'shape', page: p.i, art: state.form.art, x1: L.x0, y1: L.y0, x2: L.x1, y2: L.y1, sw: state.form.sw, color: state.color });
+  const form = { id: uid(), type: 'shape', page: p.i, art: state.form.art, x1: L.x0, y1: L.y0, x2: L.x1, y2: L.y1, sw: state.form.sw, color: state.color };
+  d.annots.push(form);
+  state.tool = 'tap'; state.sel = form.id;   // Werkzeug nur einmal; die neue Form bleibt zum Verschieben ausgewählt
   changed(d);
 }
 // Leiste mit der Formauswahl (nur im Werkzeug „Formen“ sichtbar)
@@ -330,6 +333,7 @@ function leereSeiteAnlegen(d, bw, bh) {
 }
 // Reihenfolge, Sichtbarkeit, Drehung und Seitennummern auf die Anzeige übertragen
 function seitenAnwenden(d) {
+  if (state.textSel && state.textSel.d === d) auswahlAufheben();
   for (const i of d.reihe) d.el.appendChild(d.pages[i].el);
   const sichtbar = d.reihe.filter(i => !d.pages[i].weg);
   for (const p of d.pages) {

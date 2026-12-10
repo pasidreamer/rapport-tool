@@ -206,7 +206,7 @@ try {
     // ---------- Rückgängig ----------
     const rueck = await evaluate(`(() => { const d = doc(); const n = d.annots.length; const s = d.undo.length; undo(); const n1 = d.annots.length; return { vorher: n, nachher: n1, stapel: s }; })()`);
     pruefe("Rückgängig nimmt den letzten Schritt zurück", rueck.nachher === rueck.vorher - 1, rueck);
-    await evaluate(`(() => { const d = doc(); const p = d.pages[1]; handleTap(d, p, 60, 80, 'mouse', null); document.execCommand('insertText', false, 'Notiz auf Querseite'); commitEdit(); })()`);
+    await evaluate(`(() => { const d = doc(); const p = d.pages[1]; state.tool = 'text'; handleTap(d, p, 60, 80, 'mouse', null); document.execCommand('insertText', false, 'Notiz auf Querseite'); commitEdit(); })()`);
 
     // ---------- Moderne Schriften ----------
     await evaluate(`(() => { const d = doc(); pushUndo(d);
